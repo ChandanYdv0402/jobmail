@@ -1,6 +1,30 @@
 # JobMail
 
-Cold-email job applications on autopilot, sent from **your own Gmail**, on Windows.
+Cold-email job applications on autopilot, sent from **your own Gmail**.
+
+**Two ways to run it:**
+
+- **Google Sheets version (recommended, nothing to install):** make a copy of the JobMail sheet from the website,
+  open **JobMail → Open setup**, add your AI key and resume. It runs on Google's servers in your own account,
+  logs every application in the sheet and works with your laptop off. Code: [`google/`](google/), website: [`site/`](site/).
+- **Windows version:** the original desktop app below (Python + Task Scheduler).
+
+### Google Sheets version: how it works
+
+| File | Purpose |
+|---|---|
+| `google/Code.gs` | Autopilot (find startups, verify emails, write email + tailored CV), sender, daily report, 15-minute trigger |
+| `google/Setup.html` | Setup sidebar inside the sheet |
+| `google/appsscript.json` | Minimal permissions: this sheet only, send email, its own Drive files, external requests, triggers |
+| `google/tests/` | Node tests with Apps Script mocks: `node google/tests/test.js` |
+| `site/index.html` | Landing page (hosted on Vercel) with the "Make my copy" button |
+
+Publishing the template: `clasp create --type sheets --title JobMail --rootDir google`, `clasp push`, share the sheet as
+"Anyone with the link: Viewer", and put `https://docs.google.com/spreadsheets/d/<ID>/copy` into `site/index.html`.
+
+---
+
+## Windows version
 
 Every morning JobMail uses **your own AI key** to find startups that fit your resume, checks each company's published
 hiring email, writes a personal email, tailors your CV for that company, and sends it. Every evening it emails you a

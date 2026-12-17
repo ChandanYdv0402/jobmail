@@ -9,3 +9,6 @@ company_based/
 sender_settings.json
 Code.gs
 *.log
+.clasp.json
+.vercel/
+node_modules/
