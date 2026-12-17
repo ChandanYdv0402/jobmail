@@ -1,0 +1,10 @@
+{
+  "sender_name": "Your Name",
+  "report_to": "you@gmail.com",
+  "daily_limit": 8,
+  "start_hour": 8,
+  "end_hour": 19,
+  "weekdays_only": false,
+  "auto_approve": true,
+  "daily_report_time": "19:30"
+}

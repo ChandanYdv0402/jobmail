@@ -1,0 +1,11 @@
+# Bundled Python (download it yourself, see README)
+runtime/
+__pycache__/
+*.pyc
+
+# Never commit personal data or secrets
+company_based/
+*.pdf
+sender_settings.json
+Code.gs
+*.log
