@@ -20,6 +20,7 @@ import re
 import secrets
 import smtplib
 import sqlite3
+import subprocess
 import sys
 import time
 from email.utils import formatdate, make_msgid
@@ -33,7 +34,8 @@ TOKEN_URL = 'https://oauth2.googleapis.com/token'
 DRAFT_URL = 'https://gmail.googleapis.com/gmail/v1/users/me/drafts'
 SEND_URL = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send'
 ROOT = Path(os.environ['LOCALAPPDATA']) / 'JobMailMCP'
-OUTBOX = Path(os.environ['USERPROFILE']) / 'Desktop' / 'resume' / 'company_based'
+_LEGACY_OUTBOX = Path(os.environ['USERPROFILE']) / 'Desktop' / 'resume' / 'company_based'
+OUTBOX = _LEGACY_OUTBOX if _LEGACY_OUTBOX.is_dir() else Path(os.environ['USERPROFILE']) / 'Desktop' / 'JobMail'
 VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
 
 
@@ -686,6 +688,17 @@ class Setup(BaseHTTPRequestHandler):
         config = escape(json.dumps(client_config(), indent=2))
         script_code = escape(APPS_SCRIPT.replace('__SECRET__', apps_script_secret()))
         manifest_code = escape(APPS_MANIFEST)
+        limits = worker_settings()
+        ai = ai_config() or {}
+        provider_labels = {'gemini': 'Google Gemini', 'openai': 'OpenAI', 'anthropic': 'Anthropic Claude'}
+        provider_options = ''.join(f"<option value='{key}'{' selected' if ai.get('provider') == key else ''}>{label}</option>"
+                                   for key, label in provider_labels.items())
+        ai_status = f"{provider_labels.get(ai.get('provider'), '?')} key saved" if ai else 'no AI key'
+        cv_status = 'uploaded' if (OUTBOX / '_base' / 'resume.pdf').is_file() else 'missing'
+        ap_status = 'ON' if limits['autopilot'] else 'off'
+        key_placeholder = 'API key (saved)' if ai else 'Paste your API key'
+        form_values = {k: escape(str(limits.get(k, ''))) for k in
+                       ('sender_name', 'report_to', 'target_roles', 'locations', 'notes', 'per_day', 'research_time', 'start_hour')}
         html = f"""<!doctype html><html lang='en'><meta charset='utf-8'>
 <meta name='viewport' content='width=device-width, initial-scale=1'><title>JobMail • Setup</title>
 <style>
@@ -715,6 +728,36 @@ Prepare a tailored application. Review it in Gmail. You decide when to send.
 <input name='url' type='url' placeholder='https://script.google.com/macros/s/…/exec' required style='padding:9px;width:520px;max-width:100%;border:1px solid #b9c8cc;border-radius:7px'>
 <button>Connect</button></form>
 <small>The script contains a private key for this PC; don't share it or the URL. To disconnect, delete the deployment in Apps Script or remove access at <a target='_blank' rel='noreferrer' href='https://myaccount.google.com/connections'>Google connections</a>.</small></section>
+<section><h2>Autopilot: find startups and apply for you (your own AI key)</h2>
+<p>Every morning JobMail asks your AI to find startups that fit your resume, checks each hiring email on the company's own site,
+writes a personal email and a tailored CV, and queues them for the morning send. Your key and resume go only to the AI provider you pick.</p>
+<p><b>Status:</b> {ai_status} &nbsp;·&nbsp; resume: {cv_status} &nbsp;·&nbsp; autopilot: {ap_status}</p>
+<form method='post' action='{route}/basecv' enctype='multipart/form-data'>
+<b>1.</b> Your resume (PDF): <input type='file' name='file' accept='.pdf' required><button>Upload resume</button></form>
+<form method='post' action='{route}/profile' style='display:block;margin-top:12px'>
+<b>2.</b> AI provider: <select name='provider' style='padding:8px;border-radius:7px'>{provider_options}</select>
+<input name='key' type='password' autocomplete='off' placeholder='{key_placeholder}' style='padding:9px;width:300px;border:1px solid #b9c8cc;border-radius:7px'>
+<input name='model' placeholder='model (optional)' value='{escape(ai.get("model", ""))}' style='padding:9px;width:190px;border:1px solid #b9c8cc;border-radius:7px'>
+<small>Get a key: <a target='_blank' rel='noreferrer' href='https://aistudio.google.com/app/apikey'>Gemini</a> ·
+<a target='_blank' rel='noreferrer' href='https://platform.openai.com/api-keys'>OpenAI</a> ·
+<a target='_blank' rel='noreferrer' href='https://console.anthropic.com/settings/keys'>Anthropic</a>.
+Leave the key empty to keep the saved one. Web search may be billed by your provider (roughly a few cents a day).</small>
+<p><b>3.</b> About you<br>
+<input name='sender_name' placeholder='Your full name' value='{form_values['sender_name']}' required style='padding:9px;width:240px;border:1px solid #b9c8cc;border-radius:7px'>
+<input name='report_to' type='email' placeholder='Email for daily reports' value='{form_values["report_to"]}' style='padding:9px;width:260px;border:1px solid #b9c8cc;border-radius:7px'><br>
+<input name='target_roles' placeholder='Roles, e.g. Backend Engineer, Data Engineer' value='{form_values["target_roles"]}' style='padding:9px;width:506px;margin-top:6px;border:1px solid #b9c8cc;border-radius:7px'><br>
+<input name='locations' placeholder='Locations, e.g. Bengaluru, Remote India' value='{form_values["locations"]}' style='padding:9px;width:506px;margin-top:6px;border:1px solid #b9c8cc;border-radius:7px'><br>
+<input name='notes' placeholder='Optional: industries you like or want to avoid' value='{form_values["notes"]}' style='padding:9px;width:506px;margin-top:6px;border:1px solid #b9c8cc;border-radius:7px'></p>
+<p><b>4.</b> New companies per day <input name='per_day' type='number' min='1' max='8' value='{form_values["per_day"]}' style='padding:8px;width:60px'>
+&nbsp; research at <input name='research_time' type='time' value='{form_values["research_time"]}' style='padding:7px'>
+&nbsp; send from <input name='start_hour' type='number' min='0' max='23' value='{form_values["start_hour"]}' style='padding:8px;width:60px'>:00<br>
+<label><input type='checkbox' name='autopilot' {'checked' if limits['autopilot'] else ''}> Turn Autopilot on</label> &nbsp;
+<label><input type='checkbox' name='auto_approve' {'checked' if limits['auto_approve'] else ''}> Send without asking me</label></p>
+<button>Save</button></form>
+<form method='post' action='{route}/aitest'><button class='secondary'>Test AI key</button></form>
+<form method='post' action='{route}/autopilot_now'><button class='secondary'>Run Autopilot now</button></form>
+<small>Prepared applications appear in <b>{escape(str(OUTBOX))}</b> (one folder per company: email.txt, the CV PDF and research notes).
+Turn off "Send without asking me" to review each email first: change its Status line to <b>approved</b> to send it.</small></section>
 <section><h2>Alternative &nbsp; App Password</h2>
 <ol><li>Turn on <a target='_blank' rel='noreferrer' href='https://myaccount.google.com/signinoptions/twosv'>2-Step Verification</a> for your Google account if it is off.</li>
 <li>Open <a target='_blank' rel='noreferrer' href='https://myaccount.google.com/apppasswords'>App Passwords</a>, sign in, type the name <b>JobMail</b> and press Create. Google shows a 16-letter password.</li>
@@ -831,6 +874,59 @@ Prepare a tailored application. Review it in Gmail. You decide when to send.
             action = self.path[len(prefix):]
             if action == 'connect':
                 return self.login()
+            if action == 'basecv':
+                data = self.upload(5_000_000)
+                check(data.startswith(b'%PDF-'), 'Select your resume as a PDF under 5 MB.')
+                base = OUTBOX / '_base'
+                base.mkdir(parents=True, exist_ok=True)
+                (base / 'resume.pdf').write_bytes(data)
+                (base / 'resume.json').unlink(missing_ok=True)  # re-read on the next run
+                self.redirect('/', 'Resume saved. Autopilot reads it on its next run (resume.json, which you can edit).')
+                return
+            if action == 'profile':
+                length = int(self.headers.get('Content-Length', 0))
+                check(0 < length <= 8192, 'Invalid form.')
+                form = {k: v[0].strip() for k, v in parse_qs(self.rfile.read(length).decode('utf-8', 'replace')).items()}
+                provider = form.get('provider', '')
+                check(provider in ('gemini', 'openai', 'anthropic'), 'Choose an AI provider.')
+                current = ai_config() or {}
+                key = form.get('key') or (current.get('key') if current.get('provider') == provider else '')
+                check(key and len(key) < 400 and not re.search(r'\s', key), 'Paste your API key.')
+                check(re.fullmatch(r'[A-Za-z0-9._\-]{0,80}', form.get('model', '')), 'Model name looks wrong.')
+                with storage() as db:
+                    save(db, 'ai', json.dumps({'provider': provider, 'key': key, 'model': form.get('model', '')}).encode())
+                check(form.get('sender_name'), 'Enter your name.')
+                check(not form.get('report_to') or re.fullmatch(EMAIL_PATTERN, form['report_to']), 'Report email looks wrong.')
+                check(re.fullmatch(r'\d{2}:\d{2}', form.get('research_time', '07:00')), 'Pick a research time.')
+                save_settings({
+                    'sender_name': form['sender_name'][:80], 'report_to': form.get('report_to', ''),
+                    'target_roles': form.get('target_roles', '')[:300], 'locations': form.get('locations', '')[:300],
+                    'notes': form.get('notes', '')[:500], 'per_day': max(1, min(8, int(form.get('per_day') or 3))),
+                    'research_time': form.get('research_time', '07:00'),
+                    'start_hour': max(0, min(23, int(form.get('start_hour') or 8))),
+                    'autopilot': 'autopilot' in form, 'auto_approve': 'auto_approve' in form})
+                self.redirect('/', 'Saved. Use "Test AI key" to check the key.')
+                return
+            if action == 'aitest':
+                if str(Path(__file__).resolve().parent) not in sys.path:
+                    sys.path.insert(0, str(Path(__file__).resolve().parent))
+                import autopilot
+                ai = ai_config()
+                check(ai, 'Save an AI key first.')
+                try:
+                    answer = autopilot.ask_ai(ai, 'Reply with exactly: OK', max_tokens=200)
+                except autopilot.AutopilotError as error:
+                    raise Issue(str(error)) from None
+                self.redirect('/', f'AI key works ({ai["provider"]}). Reply: {answer.strip()[:40]}')
+                return
+            if action == 'autopilot_now':
+                check(ai_config(), 'Save an AI key first.')
+                check((OUTBOX / '_base' / 'resume.pdf').is_file(), 'Upload your resume first.')
+                runner = Path(sys.executable).with_name('pythonw.exe')
+                subprocess.Popen([str(runner if runner.is_file() else sys.executable), str(Path(__file__).resolve()), '--autopilot-now'],
+                                 creationflags=0x08000000)
+                self.redirect('/', f'Autopilot started. It takes a few minutes; new folders will appear in {OUTBOX}. Progress: sender_log.txt there.')
+                return
             if action == 'appscript':
                 length = int(self.headers.get('Content-Length', 0))
                 check(0 < length <= 2048, 'Invalid form.')
@@ -914,7 +1010,9 @@ import csv
 from datetime import datetime
 
 WORKER_SETTINGS = {'daily_limit': 8, 'start_hour': 9, 'end_hour': 19, 'weekdays_only': True, 'auto_approve': True,
-                   'daily_report_time': '19:30', 'report_to': '', 'sender_name': ''}
+                   'daily_report_time': '19:30', 'report_to': '', 'sender_name': '',
+                   'autopilot': False, 'target_roles': '', 'locations': '', 'notes': '', 'per_day': 3,
+                   'research_time': '07:00'}
 SENT_LIST = 'sent_companies.csv'
 SENT_COLUMNS = ['Sent at', 'Company', 'Role', 'To', 'Subject', 'CV attached', 'Gmail message id', 'Follow up on', 'Folder']
 
@@ -1048,6 +1146,10 @@ def worker(now=None):
         report = maybe_send_report(limits, now)
         if report:
             log(f'worker: {report}')
+        try:
+            run_autopilot(limits, now)
+        except Exception as error:  # never let research problems stop the sender
+            log(f'autopilot crashed: {type(error).__name__}: {error}')
         with storage() as db:
             stored_script = load(db, 'appscript')
         script = json.loads(stored_script) if stored_script else None
@@ -1261,6 +1363,44 @@ def connected_address():
     return quick['user'] if quick else ''
 
 
+def ai_config():
+    with storage() as db:
+        stored = load(db, 'ai')
+    return json.loads(stored) if stored else None
+
+
+def save_settings(changes):
+    path = OUTBOX / 'sender_settings.json'
+    OUTBOX.mkdir(parents=True, exist_ok=True)
+    current = json.loads(path.read_text(encoding='utf-8-sig')) if path.is_file() else {}
+    current.update(changes)
+    path.write_text(json.dumps(current, indent=2, ensure_ascii=False), encoding='utf-8')
+
+
+def run_autopilot(limits, now, force=False):
+    if str(Path(__file__).resolve().parent) not in sys.path:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))  # embedded Python ignores the script folder
+    import autopilot
+    ai = ai_config()
+    if not ai or not (limits['autopilot'] or force):
+        return None
+    hour, minute = (int(part) for part in limits['research_time'].split(':'))
+    marker = ROOT / 'last_autopilot.txt'
+    today = now.strftime('%Y-%m-%d')
+    if not force:
+        if (now.hour, now.minute) < (hour, minute):
+            return None
+        if marker.is_file() and marker.read_text(encoding='utf-8').strip() == today:
+            return None
+    marker.write_text(today, encoding='utf-8')  # at most one paid run per day, even if it fails
+    try:
+        summary = autopilot.run(ai, limits, OUTBOX, sent_rows(), log, ROOT / 'browser-profile', now)
+    except autopilot.AutopilotError as error:
+        summary = f'autopilot failed: {error}'
+    log(summary)
+    return summary
+
+
 def maybe_send_report(limits, now):
     """Send the end-of-day report once per day, at or after daily_report_time."""
     hour, minute = (int(part) for part in limits['daily_report_time'].split(':'))
@@ -1286,6 +1426,8 @@ def maybe_send_report(limits, now):
 if __name__ == '__main__':
     if sys.argv[1:] == ['--stdio']:
         serve()
+    elif sys.argv[1:] == ['--autopilot-now']:
+        print(run_autopilot(worker_settings(), datetime.now(), force=True) or 'Set up an AI key in JobMail setup first.')
     elif sys.argv[1:] == ['--worker']:
         try:
             outcome = worker()

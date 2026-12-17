@@ -6,5 +6,11 @@
   "end_hour": 19,
   "weekdays_only": false,
   "auto_approve": true,
-  "daily_report_time": "19:30"
+  "daily_report_time": "19:30",
+  "autopilot": false,
+  "target_roles": "Backend Engineer, Data Engineer",
+  "locations": "Bengaluru, Remote India",
+  "notes": "",
+  "per_day": 3,
+  "research_time": "07:00"
 }

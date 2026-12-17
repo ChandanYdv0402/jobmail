@@ -10,6 +10,6 @@ $triggers = @(
   (New-ScheduledTaskTrigger -Daily -At 8:00)
 )
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
-  -WakeToRun -ExecutionTimeLimit (New-TimeSpan -Minutes 10) -MultipleInstances IgnoreNew
+  -WakeToRun -ExecutionTimeLimit (New-TimeSpan -Minutes 30) -MultipleInstances IgnoreNew
 Register-ScheduledTask -TaskName 'JobMail Sender' -Action $action -Trigger $triggers -Settings $settings -Force | Out-Null
 Write-Host 'JobMail Sender scheduled. Remove it with: Unregister-ScheduledTask -TaskName "JobMail Sender"'
