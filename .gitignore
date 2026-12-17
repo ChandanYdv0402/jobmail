@@ -7,7 +7,7 @@ __pycache__/
 company_based/
 *.pdf
 sender_settings.json
-Code.gs
+/Code.gs
 *.log
 .clasp.json
 .vercel/
