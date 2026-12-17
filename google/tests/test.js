@@ -203,6 +203,19 @@ test('CV HTML uses tables (no flexbox) and contains the facts', () => {
   assert(htmlOut.includes('<table'));
 });
 
+test('short setup form keeps schedule settings', () => {
+  const { c } = setup('gemini');
+  const before = JSON.parse(JSON.stringify(c.getSettings()));
+  c.saveSettings({ provider: 'openai', aiKey: '', name: 'New Name', roles: 'Data', locations: 'Remote', enabled: false, autoSend: true });
+  const after = JSON.parse(JSON.stringify(c.getSettings()));
+  assert.strictEqual(after.name, 'New Name');
+  assert.strictEqual(after.provider, 'openai');
+  assert.strictEqual(after.perDay, before.perDay);
+  assert.strictEqual(after.sendHour, before.sendHour);
+  assert.strictEqual(after.reportTime, before.reportTime);
+  assert.strictEqual(c.aiConfig().key, 'KEY', 'empty key field keeps the saved key');
+});
+
 function vmDate(ctx, fixed) {
   const Real = Date;
   ctx.Date = class extends Real {

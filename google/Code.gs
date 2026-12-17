@@ -117,20 +117,27 @@ function getSetupState() {
   };
 }
 
-/** Called by the sidebar. */
+/** Called by the sidebar. Fields not on the form keep their current value. */
 function saveSettings(form) {
-  if (!form.name || !String(form.name).trim()) throw new Error('Enter your name.');
-  if (form.reportTo && !EMAIL_RE.test(form.reportTo)) throw new Error('Report email looks wrong.');
-  if (!PROVIDERS[form.provider]) throw new Error('Choose an AI provider.');
-  if (form.model && !/^[A-Za-z0-9._\-]{1,80}$/.test(form.model)) throw new Error('Model name looks wrong.');
+  var current = getSettings();
+  function pick(key) { return form[key] === undefined ? current[key] : form[key]; }
+  var name = String(pick('name') || '').trim();
+  var reportTo = String(pick('reportTo') || '').trim();
+  var provider = pick('provider');
+  var model = String(pick('model') || '');
+  if (!name) throw new Error('Enter your name.');
+  if (reportTo && !EMAIL_RE.test(reportTo)) throw new Error('Report email looks wrong.');
+  if (!PROVIDERS[provider]) throw new Error('Choose an AI provider.');
+  if (model && !/^[A-Za-z0-9._\-]{1,80}$/.test(model)) throw new Error('Model name looks wrong.');
+  var reportTime = String(pick('reportTime') || '');
   var clean = {
-    name: String(form.name).trim().slice(0, 80), reportTo: String(form.reportTo || '').trim(),
-    roles: String(form.roles || '').slice(0, 300), locations: String(form.locations || '').slice(0, 300),
-    notes: String(form.notes || '').slice(0, 500), perDay: clamp(form.perDay, 1, 8, 3),
-    researchHour: clamp(form.researchHour, 0, 23, 7), sendHour: clamp(form.sendHour, 0, 23, 8),
-    endHour: clamp(form.endHour, 1, 24, 19), dailyLimit: clamp(form.dailyLimit, 1, 20, 8),
-    reportTime: /^\d{2}:\d{2}$/.test(form.reportTime || '') ? form.reportTime : '19:30',
-    autoSend: !!form.autoSend, enabled: !!form.enabled, provider: form.provider, model: String(form.model || '')
+    name: name.slice(0, 80), reportTo: reportTo,
+    roles: String(pick('roles') || '').slice(0, 300), locations: String(pick('locations') || '').slice(0, 300),
+    notes: String(pick('notes') || '').slice(0, 500), perDay: clamp(pick('perDay'), 1, 8, 3),
+    researchHour: clamp(pick('researchHour'), 0, 23, 7), sendHour: clamp(pick('sendHour'), 0, 23, 8),
+    endHour: clamp(pick('endHour'), 1, 24, 19), dailyLimit: clamp(pick('dailyLimit'), 1, 20, 8),
+    reportTime: /^\d{2}:\d{2}$/.test(reportTime) ? reportTime : '19:30',
+    autoSend: !!pick('autoSend'), enabled: !!pick('enabled'), provider: provider, model: model
   };
   var props = PropertiesService.getUserProperties();
   props.setProperty('settings', JSON.stringify(clean));

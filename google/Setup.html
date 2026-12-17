@@ -3,120 +3,83 @@
 <head>
 <base target="_top">
 <style>
-  body { font: 13px/1.45 'Google Sans', Roboto, Arial, sans-serif; color: #1d2b36; margin: 0; padding: 14px; }
-  h2 { font-size: 15px; margin: 16px 0 6px; }
-  h2:first-child { margin-top: 0; }
-  label { display: block; margin: 8px 0 2px; font-weight: 500; }
-  input[type=text], input[type=email], input[type=password], input[type=number], select, textarea {
-    width: 100%; box-sizing: border-box; padding: 7px 8px; border: 1px solid #c4ced3; border-radius: 6px; font: inherit; }
-  .row { display: flex; gap: 8px; } .row > div { flex: 1; }
-  .check { display: flex; align-items: center; gap: 6px; margin: 8px 0; font-weight: 400; }
-  button { background: #0b6b62; color: #fff; border: 0; border-radius: 6px; padding: 8px 12px; font: 500 13px inherit; cursor: pointer; margin: 6px 6px 0 0; }
-  button.secondary { background: #e4edef; color: #183549; }
-  button:disabled { opacity: .5; cursor: wait; }
-  .card { background: #f3f8f7; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
-  .muted { color: #5b6b78; font-size: 12px; }
-  #message { margin-top: 10px; padding: 8px 10px; border-radius: 6px; display: none; }
-  #message.ok { display: block; background: #e3f4ec; } #message.err { display: block; background: #fde8e6; }
-  pre { white-space: pre-wrap; font-size: 11px; background: #f6f7f8; padding: 6px; border-radius: 6px; max-height: 140px; overflow: auto; }
+  body { font: 13px/1.45 Roboto, Arial, sans-serif; color: #202124; margin: 0; padding: 12px; }
+  label { display: block; margin: 10px 0 3px; }
+  input[type=text], input[type=email], input[type=password], select {
+    width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #c4c7c5; border-radius: 4px; font: inherit; }
+  .check { display: flex; align-items: center; gap: 6px; }
+  button { background: #1a7f5a; color: #fff; border: 0; border-radius: 4px; padding: 7px 12px; font: inherit; cursor: pointer; margin: 10px 6px 0 0; }
+  button.plain { background: #e8eaed; color: #202124; }
+  button:disabled { opacity: .5; }
+  hr { border: 0; border-top: 1px solid #e0e0e0; margin: 14px 0; }
+  #status, #message { font-size: 12px; color: #444; }
+  #message.err { color: #b3261e; }
+  pre { white-space: pre-wrap; font-size: 11px; color: #555; margin: 4px 0 0; }
 </style>
 </head>
 <body>
-<div class="card" id="status">Loading…</div>
-
-<h2>1. Your AI</h2>
-<label>Provider</label>
+<div id="status">Loading…</div>
+<hr>
+<label>AI provider</label>
 <select id="provider"></select>
-<label>API key <span class="muted" id="keyHint"></span></label>
-<input type="password" id="aiKey" autocomplete="off" placeholder="Paste your API key">
-<label>Model <span class="muted">(optional)</span></label>
-<input type="text" id="model" placeholder="default">
-<div class="muted">Get a key: <a href="https://aistudio.google.com/app/apikey" target="_blank">Gemini</a> ·
-<a href="https://platform.openai.com/api-keys" target="_blank">OpenAI</a> ·
-<a href="https://console.anthropic.com/settings/keys" target="_blank">Anthropic</a>. Web search is usually billed (a few cents a day).</div>
-
-<h2>2. About you</h2>
-<label>Your full name</label><input type="text" id="name">
-<label>Send daily report to <span class="muted">(blank = this account)</span></label><input type="email" id="reportTo">
-<label>Roles you want</label><input type="text" id="roles" placeholder="Backend Engineer, Data Engineer">
-<label>Locations</label><input type="text" id="locations" placeholder="Bengaluru, Remote India">
-<label>Notes for the search <span class="muted">(optional)</span></label><textarea id="notes" rows="2" placeholder="e.g. fintech or dev tools; no crypto"></textarea>
-
-<h2>3. Schedule</h2>
-<div class="row">
-  <div><label>New companies / day</label><input type="number" id="perDay" min="1" max="8"></div>
-  <div><label>Max emails / day</label><input type="number" id="dailyLimit" min="1" max="20"></div>
-</div>
-<div class="row">
-  <div><label>Research at (hour)</label><input type="number" id="researchHour" min="0" max="23"></div>
-  <div><label>Send from (hour)</label><input type="number" id="sendHour" min="0" max="23"></div>
-  <div><label>Until (hour)</label><input type="number" id="endHour" min="1" max="24"></div>
-</div>
-<label>Daily report at</label><input type="text" id="reportTime" placeholder="19:30">
-<label class="check"><input type="checkbox" id="enabled"> Turn Autopilot on</label>
-<label class="check"><input type="checkbox" id="autoSend"> Send without asking me <span class="muted">(otherwise set Status to Approved)</span></label>
-<button id="save" onclick="save()">Save settings</button>
-<button class="secondary" onclick="run('testAi', 'Testing your key…', function (r) { show('AI key works. Reply: ' + r, true); })">Test AI key</button>
-
-<h2>4. Your resume</h2>
-<div class="muted">Upload a PDF. Your AI reads it once into the <b>Resume</b> tab, which you can edit. JobMail only uses facts from there.</div>
-<input type="file" id="resumeFile" accept="application/pdf" style="margin-top:6px">
-<button class="secondary" onclick="uploadResume()">Upload resume</button>
-
-<h2>5. Go</h2>
-<button class="secondary" onclick="run('menuRunAutopilot', 'Finding companies (can take a few minutes)…', function () { show('Done. Check the Applications tab.', true); refresh(); })">Find companies now</button>
-<div class="muted">New applications appear in the <b>Applications</b> tab. Each email and CV is yours to read before it goes out.</div>
+<label>API key <span id="keyHint" style="color:#666"></span></label>
+<input type="password" id="aiKey" autocomplete="off">
+<label>Your name</label><input type="text" id="name">
+<label>Roles</label><input type="text" id="roles" placeholder="Backend Engineer, Data Engineer">
+<label>Locations</label><input type="text" id="locations" placeholder="Bengaluru, Remote">
+<label class="check" style="margin-top:12px"><input type="checkbox" id="enabled"> Autopilot on</label>
+<label class="check"><input type="checkbox" id="autoSend"> Send without asking</label>
+<button onclick="save()">Save</button>
+<hr>
+<label>Resume (PDF)</label>
+<input type="file" id="resumeFile" accept="application/pdf">
+<button class="plain" onclick="uploadResume()">Upload</button>
+<hr>
+<button class="plain" onclick="run('menuRunAutopilot', 'Searching… (a few minutes)', function () { msg('Done. See the Applications tab.'); refresh(); })">Find companies now</button>
 <div id="message"></div>
-<h2>Activity</h2>
 <pre id="log"></pre>
 
 <script>
-var state;
 function el(id) { return document.getElementById(id); }
-function show(text, ok) { var m = el('message'); m.textContent = text; m.className = ok ? 'ok' : 'err'; }
+function msg(text, err) { var m = el('message'); m.textContent = text; m.className = err ? 'err' : ''; }
 function busy(on) { Array.prototype.forEach.call(document.querySelectorAll('button'), function (b) { b.disabled = on; }); }
+function fail(e) { busy(false); msg(e.message || String(e), true); }
 function run(fn, waiting, done) {
-  busy(true); show(waiting, true);
-  google.script.run.withSuccessHandler(function (r) { busy(false); done(r); })
-    .withFailureHandler(function (e) { busy(false); show(e.message || String(e), false); })[fn]();
+  busy(true); msg(waiting);
+  google.script.run.withSuccessHandler(function (r) { busy(false); done(r); }).withFailureHandler(fail)[fn]();
 }
 function render(s) {
-  state = s;
   var st = s.settings;
   el('provider').innerHTML = Object.keys(s.providers).map(function (k) {
     return '<option value="' + k + '"' + (k === st.provider ? ' selected' : '') + '>' + s.providers[k].label + '</option>';
   }).join('');
-  el('keyHint').textContent = s.hasKey ? '(saved; leave blank to keep)' : '';
-  ['model', 'name', 'reportTo', 'roles', 'locations', 'notes', 'perDay', 'dailyLimit', 'researchHour', 'sendHour', 'endHour', 'reportTime']
-    .forEach(function (k) { el(k).value = st[k] === undefined ? '' : st[k]; });
+  el('keyHint').textContent = s.hasKey ? '(saved)' : '';
+  ['name', 'roles', 'locations'].forEach(function (k) { el(k).value = st[k] || ''; });
   el('enabled').checked = !!st.enabled;
   el('autoSend').checked = !!st.autoSend;
-  el('status').innerHTML = '<b>' + (st.enabled ? 'Autopilot ON' : 'Autopilot off') + '</b> · sending as ' + s.account +
-    '<br>AI key: ' + (s.hasKey ? 'saved' : '<b>missing</b>') + ' · Resume: ' + (s.resumeName ? s.resumeName : '<b>missing</b>') +
-    '<br>Sent today: ' + s.stats.today + ' · total: ' + s.stats.total + ' · waiting: ' + s.stats.waiting +
-    '<br><span class="muted">Time zone: ' + s.timeZone + ' (File → Settings to change)</span>';
-  el('log').textContent = (s.log || []).filter(String).join('\n') || 'Nothing yet.';
+  el('status').innerHTML = 'Sending as ' + s.account + '<br>Key: ' + (s.hasKey ? 'saved' : 'missing') +
+    ' · Resume: ' + (s.resumeName || 'missing') + ' · Autopilot: ' + (st.enabled ? 'on' : 'off') +
+    '<br>Sent today ' + s.stats.today + ' · total ' + s.stats.total + ' · waiting ' + s.stats.waiting;
+  el('log').textContent = (s.log || []).filter(String).join('\n');
 }
-function refresh() { google.script.run.withSuccessHandler(render).withFailureHandler(function (e) { show(e.message, false); }).getSetupState(); }
+function refresh() { google.script.run.withSuccessHandler(render).withFailureHandler(fail).getSetupState(); }
 function save() {
-  var form = { provider: el('provider').value, aiKey: el('aiKey').value, model: el('model').value.trim(),
+  var form = { provider: el('provider').value, aiKey: el('aiKey').value, name: el('name').value.trim(),
+    roles: el('roles').value.trim(), locations: el('locations').value.trim(),
     enabled: el('enabled').checked, autoSend: el('autoSend').checked };
-  ['name', 'reportTo', 'roles', 'locations', 'notes', 'perDay', 'dailyLimit', 'researchHour', 'sendHour', 'endHour', 'reportTime']
-    .forEach(function (k) { form[k] = el(k).value.trim(); });
   busy(true);
-  google.script.run.withSuccessHandler(function (s) { busy(false); el('aiKey').value = ''; render(s); show('Saved. JobMail now runs every 15 minutes.', true); })
-    .withFailureHandler(function (e) { busy(false); show(e.message, false); }).saveSettings(form);
+  google.script.run.withSuccessHandler(function (s) { busy(false); el('aiKey').value = ''; render(s); msg('Saved.'); })
+    .withFailureHandler(fail).saveSettings(form);
 }
 function uploadResume() {
   var file = el('resumeFile').files[0];
-  if (!file) { show('Choose your resume PDF first.', false); return; }
-  if (file.size > 5 * 1024 * 1024) { show('Please use a PDF under 5 MB.', false); return; }
+  if (!file) { msg('Choose a PDF first.', true); return; }
+  if (file.size > 5 * 1024 * 1024) { msg('Use a PDF under 5 MB.', true); return; }
   var reader = new FileReader();
   reader.onload = function () {
-    var base64 = String(reader.result).split(',')[1];
-    busy(true); show('Reading your resume with your AI…', true);
-    google.script.run.withSuccessHandler(function (s) { busy(false); render(s); show('Resume saved. Check the Resume tab.', true); })
-      .withFailureHandler(function (e) { busy(false); show(e.message, false); }).saveResume(base64, file.name);
+    busy(true); msg('Reading resume…');
+    google.script.run.withSuccessHandler(function (s) { busy(false); render(s); msg('Resume saved (Resume tab).'); })
+      .withFailureHandler(fail).saveResume(String(reader.result).split(',')[1], file.name);
   };
   reader.readAsDataURL(file);
 }
