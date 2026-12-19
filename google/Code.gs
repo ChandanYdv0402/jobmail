@@ -135,7 +135,7 @@ function saveSettings(form) {
     roles: String(pick('roles') || '').slice(0, 300), locations: String(pick('locations') || '').slice(0, 300),
     notes: String(pick('notes') || '').slice(0, 500), perDay: clamp(pick('perDay'), 1, 8, 3),
     researchHour: clamp(pick('researchHour'), 0, 23, 7), sendHour: clamp(pick('sendHour'), 0, 23, 8),
-    endHour: clamp(pick('endHour'), 1, 24, 19), dailyLimit: clamp(pick('dailyLimit'), 1, 20, 8),
+    endHour: clamp(pick('endHour'), 1, 24, 19), dailyLimit: clamp(pick('dailyLimit'), 1, 60, 8),
     reportTime: /^\d{2}:\d{2}$/.test(reportTime) ? reportTime : '19:30',
     autoSend: !!pick('autoSend'), enabled: !!pick('enabled'), provider: provider, model: model
   };

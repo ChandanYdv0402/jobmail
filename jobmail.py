@@ -233,7 +233,7 @@ function deliver(item) {
 function sendNow(req) {
   const p = props();
   const count = Number(p.getProperty(todayKey()) || 0);
-  if (count >= 20) return { ok: false, error: 'daily limit reached' };
+  if (count >= 60) return { ok: false, error: 'daily limit reached' };
   deliver(req);
   p.setProperty(todayKey(), String(count + 1));
   return { ok: true, sentAt: new Date().toISOString() };
@@ -1189,6 +1189,10 @@ def worker(now=None):
             try:
                 row = send_one(path.parent, path, headers, body, account, now, quick, script)
             except Issue as error:
+                if 'daily limit reached' in str(error):
+                    set_status(path, 'ready')  # Google-side cap: keep it queued for the next day
+                    log(f'{path.parent.name}: Google daily cap reached, left in queue')
+                    return 'remote daily limit'
                 if 'sending' not in read_email(path)[0].get('status', ''):
                     set_status(path, f'failed {now:%Y-%m-%d %H:%M}: {error} Set back to approved to retry.')
                 else:
